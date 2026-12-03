@@ -1,0 +1,222 @@
+import './style.css'
+import { fileUrl, isLive, loadManifest, routeId, watermarkText } from './config'
+import { overlayWatermark, protectPage } from './protection'
+import { mountReader, openImage } from './reader'
+
+function element<T extends HTMLElement = HTMLElement>(id: string) {
+  return document.getElementById(id) as T
+}
+
+const status = element('status')
+const section = element('section')
+const title = element('title')
+const controls = element('controls')
+const navigation = element<HTMLFormElement>('navigation')
+const pageInput = element<HTMLInputElement>('page-number')
+const previous = element<HTMLButtonElement>('previous')
+const next = element<HTMLButtonElement>('next')
+const zoomOut = element<HTMLButtonElement>('zoom-out')
+const zoomIn = element<HTMLButtonElement>('zoom-in')
+const fit = element<HTMLButtonElement>('zoom-fit')
+const library = element('library')
+const workspace = element('workspace')
+const pages = element('pages')
+const base = new URL(import.meta.env.BASE_URL, location.origin)
+const id = routeId(location.pathname, base.pathname)
+const zoomSteps = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3]
+let zoomIndex = zoomSteps.indexOf(1)
+let reader: ReturnType<typeof mountReader> | undefined
+let currentPage = 1
+let total = 1
+let stopProtection: (() => void) | undefined
+let stopWatermark: (() => void) | undefined
+let request: AbortController | undefined
+let expiryTimer: number | undefined
+
+function showStatus(heading: string, message: string, action?: 'retry' | 'progress') {
+  status.hidden = false
+  const label = document.createElement('h2')
+  label.textContent = heading
+  const description = document.createElement('p')
+  description.textContent = message
+  status.replaceChildren(label, description)
+  if (action === 'retry') {
+    const retry = document.createElement('button')
+    retry.type = 'button'
+    retry.className = 'primary'
+    retry.textContent = '重试'
+    retry.addEventListener('click', () => void start(), { once: true })
+    status.append(retry)
+  }
+  if (action === 'progress') {
+    const progress = document.createElement('progress')
+    progress.max = 100
+    progress.setAttribute('aria-label', 'PDF 下载进度')
+    status.append(progress)
+    return progress
+  }
+}
+
+function selectPage(number: number) {
+  currentPage = number
+  if (document.activeElement !== pageInput) pageInput.value = String(number)
+  previous.disabled = number <= 1
+  next.disabled = number >= total
+  element('footer-detail').textContent = total > 1 ? `第 ${number} / ${total} 页` : ''
+}
+
+function setZoom(index: number) {
+  zoomIndex = Math.max(0, Math.min(zoomSteps.length - 1, index))
+  const value = zoomSteps[zoomIndex]
+  fit.textContent = value === 1 ? '适应宽度' : `${Math.round(value * 100)}%`
+  fit.setAttribute('aria-label', value === 1 ? '适应宽度' : '恢复适应宽度')
+  fit.setAttribute('aria-pressed', String(value === 1))
+  zoomOut.disabled = zoomIndex === 0
+  zoomIn.disabled = zoomIndex === zoomSteps.length - 1
+  reader?.setZoom(value)
+}
+
+navigation.addEventListener('submit', (event) => {
+  event.preventDefault()
+  const value = Number(pageInput.value)
+  if (Number.isSafeInteger(value) && value >= 1) reader?.goTo(value)
+  pageInput.value = String(currentPage)
+  pageInput.blur()
+})
+pageInput.addEventListener('blur', () => { pageInput.value = String(currentPage) })
+previous.addEventListener('click', () => reader?.goTo(currentPage - 1))
+next.addEventListener('click', () => reader?.goTo(currentPage + 1))
+zoomOut.addEventListener('click', () => setZoom(zoomIndex - 1))
+zoomIn.addEventListener('click', () => setZoom(zoomIndex + 1))
+fit.addEventListener('click', () => setZoom(zoomSteps.indexOf(1)))
+
+function closeDocument() {
+  window.clearTimeout(expiryTimer)
+  request?.abort()
+  stopWatermark?.()
+  stopWatermark = undefined
+  reader?.close()
+  reader = undefined
+  controls.hidden = true
+  element('footer-detail').textContent = ''
+}
+
+function fail(error: unknown) {
+  if (request?.signal.aborted) return
+  console.warn('文档预览失败', error)
+  closeDocument()
+  showStatus('文档加载失败', '请检查网络连接或联系分享者核对文件地址。', 'retry')
+}
+
+async function start() {
+  closeDocument()
+  stopProtection?.()
+  const controller = new AbortController()
+  request = controller
+  stopProtection = protectPage({
+    disableContextMenu: true, disableCopy: true, disablePrint: true, enableDevToolsBlock: false,
+  })
+  library.hidden = true
+  showStatus('正在加载', '正在读取分享配置。')
+  if (id === null) {
+    showStatus('文档不存在', '访问的文档不存在或链接有误。')
+    return
+  }
+
+  try {
+    const config = await loadManifest(base, import.meta.env.VITE_CONFIG_ENDPOINT)
+    controller.signal.throwIfAborted()
+    stopProtection()
+    stopProtection = protectPage(config.security)
+    if (!id) {
+      title.textContent = '共享文档'
+      const entries = Array.from(config.docs).filter(([, doc]) => isLive(doc))
+      library.replaceChildren(...entries.map(([key, doc]) => {
+        const item = document.createElement('li')
+        const link = document.createElement('a')
+        const name = document.createElement('span')
+        const format = document.createElement('span')
+        link.href = new URL(encodeURIComponent(key), base).href
+        name.textContent = doc.title
+        format.className = 'format'
+        format.textContent = doc.type === 'pdf' ? 'PDF' : '图片'
+        link.append(name, format)
+        item.append(link)
+        return item
+      }))
+      if (entries.length) {
+        status.hidden = true
+        library.hidden = false
+      } else {
+        showStatus('暂无共享文档', '当前没有可预览的文件。')
+      }
+      return
+    }
+
+    const doc = config.docs.get(id)
+    if (!doc) {
+      showStatus('文档不存在', '访问的文档不存在或链接有误。')
+      return
+    }
+
+    title.textContent = doc.title
+    document.title = `${doc.title} · 文档预览`
+    section.textContent = doc.type === 'pdf' ? 'PDF 预览' : '图片预览'
+    element('footer-label').textContent = doc.enabled === false ? '文档已下线' : '文档预览'
+
+    function checkExpiry() {
+      if (!doc || !isLive(doc)) {
+        closeDocument()
+        element('footer-label').textContent = '分享已失效'
+        showStatus('该分享链接已失效', '请联系分享者获取有效链接。')
+      } else if (doc.expireAt) {
+        expiryTimer = window.setTimeout(checkExpiry, Math.min(Date.parse(doc.expireAt) - Date.now(), 2_147_483_647))
+      }
+    }
+    checkExpiry()
+    controller.signal.throwIfAborted()
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        window.clearTimeout(expiryTimer)
+        checkExpiry()
+      }
+    }, { signal: controller.signal })
+
+    const url = fileUrl(doc.fileUrl, base)
+    const progress = showStatus('正在加载文档', doc.type === 'pdf' ? '正在下载并解析 PDF。' : '正在读取图片。',
+      doc.type === 'pdf' ? 'progress' : undefined)
+    const source = doc.type === 'pdf'
+      ? await (await import('./pdf')).openPdf(url, base, controller.signal, (loaded, length) => {
+          if (progress && length > 0) progress.value = Math.min(100, (loaded / length) * 100)
+        })
+      : await openImage(url, controller.signal)
+
+    if (controller.signal.aborted) {
+      source.close()
+      return
+    }
+    if (!isLive(doc)) {
+      source.close()
+      checkExpiry()
+      return
+    }
+    total = source.total
+    element('page-total').textContent = String(total)
+    pageInput.setAttribute('aria-label', `跳转页码，共 ${total} 页`)
+    workspace.scrollTop = workspace.scrollLeft = 0
+    selectPage(1)
+    navigation.hidden = total === 1
+    controls.hidden = false
+    status.hidden = true
+    reader = mountReader(workspace, pages, source, selectPage, fail)
+    setZoom(zoomSteps.indexOf(1))
+    stopWatermark = overlayWatermark(
+      config.watermark,
+      watermarkText(config.watermark, doc, new URLSearchParams(location.search).get('w')),
+    )
+  } catch (error) {
+    if (!controller.signal.aborted) fail(error)
+  }
+}
+
+void start()

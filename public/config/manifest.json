@@ -1,0 +1,35 @@
+{
+  "globalWatermark": {
+    "text": "内部资料 · 请勿外传",
+    "showTime": true,
+    "timeFormat": "YYYY-MM-DD HH:mm:ss",
+    "refreshIntervalMs": 1000,
+    "fontSize": 16,
+    "color": "rgba(100, 108, 112, 0.18)",
+    "rotate": -25,
+    "gapX": 240,
+    "gapY": 170,
+    "allowUrlText": false
+  },
+  "security": {
+    "disableContextMenu": true,
+    "disableCopy": true,
+    "disablePrint": true,
+    "enableDevToolsBlock": false
+  },
+  "docs": {
+    "demo": {
+      "title": "项目简报 · 示例 PDF",
+      "type": "pdf",
+      "fileUrl": "./files/demo.pdf",
+      "enabled": true
+    },
+    "design-preview": {
+      "title": "视觉样稿 · 示例图片",
+      "type": "image",
+      "fileUrl": "./files/design-preview.png",
+      "watermarkText": "预览样稿 · 仅供审阅",
+      "enabled": true
+    }
+  }
+}
