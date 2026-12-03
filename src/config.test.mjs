@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fileUrl, isLive, parseManifest, routeId, watermarkText } from './config.ts'
+import { expiryTime, fileUrl, isLive, parseManifest, routeId, watermarkText } from './config.ts'
 
 const doc = {
   title: '示例', type: 'pdf', fileUrl: '/files/sample.pdf',
@@ -49,4 +49,15 @@ test('分享日期和途径按文档配置，旧配置仍可读取', () => {
   assert.equal(config.docs.get('original').shareChannel, undefined)
   assert.equal(config.docs.get('review').shareDate, '2026-12-03')
   assert.equal(config.docs.get('review').shareChannel, '网页链接')
+})
+
+test('默认截止时间为北京时间分享日期起七天，手动截止时间优先', () => {
+  const shared = { ...doc, expireAt: undefined, shareDate: '2026-12-03' }
+  const cutoff = Date.parse('2026-12-10T00:00:00+08:00')
+  assert.equal(expiryTime(shared), cutoff)
+  assert.equal(isLive(shared, cutoff - 1), true)
+  assert.equal(isLive(shared, cutoff), false)
+  assert.equal(expiryTime({ ...shared, expireAt: doc.expireAt }), Date.parse(doc.expireAt))
+  assert.equal(expiryTime({ ...shared, shareDate: '2026-02-30' }), undefined)
+  assert.equal(isLive({ ...shared, shareDate: undefined }), false)
 })

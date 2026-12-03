@@ -11,9 +11,9 @@ GitHub Pages 上的 PDF / 图片阅读器。文档地址使用 `https://demo-djh
 | 同一链接更换文件 | 在 `public/files/` 上传同名文件并提交。若更换文件名或扩展名，同时更新 `docs.<doc-id>.fileUrl` 和对应的 `type` |
 | 更换所有文档的默认水印 | 编辑 `globalWatermark.text` |
 | 更换一份文档的水印 | 编辑该文档的 `watermarkText`。删除该字段即可恢复全局默认 |
-| 修改右下角红色水印 | 编辑该文档的 `shareDate`（分享日期）和 `shareChannel`（分享途径）。这两个字段接受文本，留空时显示「未设置」 |
+| 修改右下角红色水印 | 编辑该文档的 `shareDate`（分享日期，`YYYY-MM-DD`）和 `shareChannel`（分享途径，文本） |
 | 新建分享链接 | 上传文件，在 `docs` 下新增一项，并使用该项的键作为 URL 末段 |
-| 下线或定时过期 | 设置 `enabled: false`，或添加带时区的 `expireAt`，例如 `2027-01-01T00:00:00+08:00` |
+| 下线或定时过期 | 设置 `enabled: false` 可立即下线。默认从 `shareDate` 当天北京时间零点起满七天后失效，底栏省略截止时间。手动填写带时区的 `expireAt` 可覆盖默认期限，底栏会显示该时间 |
 
 最小配置项示例
 
@@ -30,6 +30,8 @@ GitHub Pages 上的 PDF / 图片阅读器。文档地址使用 `https://demo-djh
 ```
 
 文档标识可用字母、数字、短横线和下划线，首字符为字母或数字。保留现有标识即可保留分享链接。PDF 使用 `type: "pdf"`，PNG、JPG 和 WebP 使用 `type: "image"`。外部链接使用 HTTPS，源站需允许 `https://demo-djh.github.io` 跨域读取。
+
+例如 `shareDate: "2026-12-03"` 的默认截止时间为北京时间 2026-12-10 00:00。创建分享时，填写 `shareDate` 或明确指定 `expireAt`，否则阅读器无法确定有效期。
 
 ## 阅读与跳页
 

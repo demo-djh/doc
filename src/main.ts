@@ -1,5 +1,5 @@
 import './style.css'
-import { fileUrl, isLive, loadManifest, routeId, watermarkText } from './config'
+import { expiryTime, fileUrl, isLive, loadManifest, routeId, watermarkText } from './config'
 import { overlayWatermark, protectPage } from './protection'
 import { mountReader, openImage } from './reader'
 import { mountThumbnails } from './thumbnails'
@@ -15,6 +15,7 @@ const title = element('title')
 const controls = element('controls')
 const thumbnailToggle = element<HTMLButtonElement>('thumbnail-toggle')
 const thumbnailPanel = element('thumbnail-panel')
+const footerLabel = element('footer-label')
 const mobileLayout = matchMedia('(max-width: 700px)')
 const zoomOut = element<HTMLButtonElement>('zoom-out')
 const zoomIn = element<HTMLButtonElement>('zoom-in')
@@ -165,17 +166,23 @@ async function start() {
     title.textContent = doc.title
     document.title = `${doc.title} · 文档预览`
     section.textContent = doc.type === 'pdf' ? 'PDF 预览' : '图片预览'
-    const cutoff = doc.expireAt
-      ? `${deadlineFormat.format(new Date(doc.expireAt)).replaceAll('/', '-')}（北京时间）`
-      : '未设置'
-    element('footer-label').textContent = doc.enabled === false ? '文档已下线' : `分享截止 · ${cutoff}`
+    footerLabel.hidden = !doc.expireAt
+    if (doc.expireAt) {
+      const cutoff = deadlineFormat.format(new Date(doc.expireAt)).replaceAll('/', '-')
+      footerLabel.textContent = `分享截止 · ${cutoff}（北京时间）`
+    }
+    const expiry = expiryTime(doc)
+    if (doc.enabled !== false && expiry === undefined) {
+      showStatus('分享日期缺失或无效', '请联系分享者确认分享日期。')
+      return
+    }
 
     function checkExpiry() {
       if (!doc || !isLive(doc)) {
         closeDocument()
         showStatus('该分享链接已失效', '请联系分享者获取有效链接。')
-      } else if (doc.expireAt) {
-        expiryTimer = window.setTimeout(checkExpiry, Math.min(Date.parse(doc.expireAt) - Date.now(), 2_147_483_647))
+      } else if (expiry !== undefined) {
+        expiryTimer = window.setTimeout(checkExpiry, Math.min(expiry - Date.now(), 2_147_483_647))
       }
     }
     checkExpiry()

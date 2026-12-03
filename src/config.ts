@@ -107,8 +107,19 @@ export function fileUrl(value: string, base: URL) {
   return httpUrl(value.replace(/^\/files\//, 'files/'), base)
 }
 
+export function expiryTime(doc: SharedDocument) {
+  if (doc.expireAt) return Date.parse(doc.expireAt)
+  if (!doc.shareDate || !/^\d{4}-\d{2}-\d{2}$/.test(doc.shareDate)) return undefined
+  const day = Date.parse(`${doc.shareDate}T00:00:00Z`)
+  if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== doc.shareDate) return undefined
+  const hour = 3_600_000
+  const shareStartInBeijing = day - 8 * hour
+  return shareStartInBeijing + 7 * 24 * hour
+}
+
 export function isLive(doc: SharedDocument, now = Date.now()) {
-  return doc.enabled !== false && (doc.expireAt === undefined || now < Date.parse(doc.expireAt))
+  const expiry = expiryTime(doc)
+  return doc.enabled !== false && expiry !== undefined && now < expiry
 }
 
 export function watermarkText(settings: Watermark, doc: SharedDocument, encoded: string | null) {
