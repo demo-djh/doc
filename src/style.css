@@ -96,10 +96,11 @@ h1 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin: 1px
   pointer-events: none;
 }
 .corner-watermark strong { font-size: clamp(.875rem, 2.8vw, 1.125rem); letter-spacing: .08em; }
-.corner-watermark p { margin: 0; text-align: left; font-size: clamp(.625rem, 2.5vw, .6875rem); }
-.corner-watermark p:last-child { text-align: center; font-weight: 700; }
-.corner-watermark-date { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 4px; white-space: nowrap; }
-.corner-watermark-date span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.corner-watermark p { margin: 0; font-size: clamp(.625rem, 2.5vw, .6875rem); }
+.corner-watermark p:last-child { font-weight: 700; }
+.corner-watermark-date { display: flex; justify-content: center; gap: 4px; white-space: nowrap; }
+.corner-watermark-date span:first-child { flex-shrink: 0; }
+.corner-watermark-date span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status { width: min(480px, calc(100% - 32px)); margin: clamp(26px, 8vh, 100px) auto; padding: clamp(23px, 5vw, 36px); border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
 .status h2 { margin: 0 0 8px; font-size: 1.25rem; }
 .status p { margin: 0; color: var(--muted); }
