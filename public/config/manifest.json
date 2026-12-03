@@ -10,7 +10,7 @@
     "gapX": 265,
     "gapY": 190,
     "allowUrlText": false,
-    "ipEndpoint": ""
+    "ipEndpoint": "https://api64.ipify.org/?format=json"
   },
   "security": {
     "disableContextMenu": true,
