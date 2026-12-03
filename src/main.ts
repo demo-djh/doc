@@ -2,6 +2,7 @@ import './style.css'
 import { fileUrl, isLive, loadManifest, routeId, watermarkText } from './config'
 import { overlayWatermark, protectPage } from './protection'
 import { mountReader, openImage } from './reader'
+import { bindDocumentZoom, type ZoomPoint } from './zoom'
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
   return document.getElementById(id) as T
@@ -24,7 +25,13 @@ const pages = element('pages')
 const base = new URL(import.meta.env.BASE_URL, location.origin)
 const id = routeId(location.pathname, base.pathname)
 const zoomSteps = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3]
-let zoomIndex = zoomSteps.indexOf(1)
+const minimumZoom = zoomSteps[0]
+const maximumZoom = zoomSteps[zoomSteps.length - 1]
+const deadlineFormat = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+})
+let zoom = 1
 let reader: ReturnType<typeof mountReader> | undefined
 let currentPage = 1
 let total = 1
@@ -65,15 +72,15 @@ function selectPage(number: number) {
   element('footer-detail').textContent = total > 1 ? `第 ${number} / ${total} 页` : ''
 }
 
-function setZoom(index: number) {
-  zoomIndex = Math.max(0, Math.min(zoomSteps.length - 1, index))
-  const value = zoomSteps[zoomIndex]
-  fit.textContent = value === 1 ? '适应宽度' : `${Math.round(value * 100)}%`
-  fit.setAttribute('aria-label', value === 1 ? '适应宽度' : '恢复适应宽度')
-  fit.setAttribute('aria-pressed', String(value === 1))
-  zoomOut.disabled = zoomIndex === 0
-  zoomIn.disabled = zoomIndex === zoomSteps.length - 1
-  reader?.setZoom(value)
+function setZoom(value: number, preview = false, point?: ZoomPoint) {
+  if (!Number.isFinite(value)) return
+  zoom = Math.min(maximumZoom, Math.max(minimumZoom, value))
+  fit.textContent = zoom === 1 ? '适应宽度' : `${Math.round(zoom * 100)}%`
+  fit.setAttribute('aria-label', zoom === 1 ? '适应宽度' : '恢复适应宽度')
+  fit.setAttribute('aria-pressed', String(zoom === 1))
+  zoomOut.disabled = zoom === minimumZoom
+  zoomIn.disabled = zoom === maximumZoom
+  reader?.setZoom(zoom, preview, point)
 }
 
 navigation.addEventListener('submit', (event) => {
@@ -86,9 +93,9 @@ navigation.addEventListener('submit', (event) => {
 pageInput.addEventListener('blur', () => { pageInput.value = String(currentPage) })
 previous.addEventListener('click', () => reader?.goTo(currentPage - 1))
 next.addEventListener('click', () => reader?.goTo(currentPage + 1))
-zoomOut.addEventListener('click', () => setZoom(zoomIndex - 1))
-zoomIn.addEventListener('click', () => setZoom(zoomIndex + 1))
-fit.addEventListener('click', () => setZoom(zoomSteps.indexOf(1)))
+zoomOut.addEventListener('click', () => setZoom(zoomSteps.filter((step) => step < zoom).at(-1) ?? minimumZoom))
+zoomIn.addEventListener('click', () => setZoom(zoomSteps.find((step) => step > zoom) ?? maximumZoom))
+fit.addEventListener('click', () => setZoom(1))
 
 function closeDocument() {
   window.clearTimeout(expiryTimer)
@@ -162,12 +169,14 @@ async function start() {
     title.textContent = doc.title
     document.title = `${doc.title} · 文档预览`
     section.textContent = doc.type === 'pdf' ? 'PDF 预览' : '图片预览'
-    element('footer-label').textContent = doc.enabled === false ? '文档已下线' : '文档预览'
+    const cutoff = doc.expireAt
+      ? `${deadlineFormat.format(new Date(doc.expireAt)).replaceAll('/', '-')}（北京时间）`
+      : '未设置'
+    element('footer-label').textContent = doc.enabled === false ? '文档已下线' : `分享截止 · ${cutoff}`
 
     function checkExpiry() {
       if (!doc || !isLive(doc)) {
         closeDocument()
-        element('footer-label').textContent = '分享已失效'
         showStatus('该分享链接已失效', '请联系分享者获取有效链接。')
       } else if (doc.expireAt) {
         expiryTimer = window.setTimeout(checkExpiry, Math.min(Date.parse(doc.expireAt) - Date.now(), 2_147_483_647))
@@ -209,7 +218,8 @@ async function start() {
     controls.hidden = false
     status.hidden = true
     reader = mountReader(workspace, pages, source, selectPage, fail)
-    setZoom(zoomSteps.indexOf(1))
+    setZoom(1)
+    bindDocumentZoom(element('app'), () => zoom, setZoom, controller.signal)
     stopWatermark = overlayWatermark(
       config.watermark,
       watermarkText(config.watermark, doc, new URLSearchParams(location.search).get('w')),

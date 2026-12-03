@@ -1,3 +1,5 @@
+import type { ZoomPoint } from './zoom'
+
 export type Size = { width: number; height: number }
 type DocumentPage = {
   size: Size
@@ -64,6 +66,7 @@ export function mountReader(
   let current = 0
   let width = 0
   let zoom = 1
+  let pendingPaint = false
   let rendering = false
   let active: { index: number; controller: AbortController } | undefined
   let frame = 0
@@ -90,10 +93,10 @@ export function mountReader(
   }
 
   async function renderNearby() {
-    if (rendering || listeners.signal.aborted) return
+    if (rendering || pendingPaint || listeners.signal.aborted) return
     rendering = true
     try {
-      while (!listeners.signal.aborted) {
+      while (!pendingPaint && !listeners.signal.aborted) {
         const index = Array.from(nearby).filter((candidate) => !painted.has(candidate))
           .sort((a, b) => Math.abs(a - current) - Math.abs(b - current))[0]
         if (index === undefined) break
@@ -147,27 +150,38 @@ export function mountReader(
     onPage(current + 1)
   }
 
-  function resize() {
+  function resize(preview = false, point?: ZoomPoint) {
     const fitted = Math.min(900, Math.max(1, workspace.clientWidth - 32))
     const nextWidth = Math.round(fitted * zoom)
-    if (nextWidth === width) return
-    const anchor = slots[current]
-    const before = anchor.getBoundingClientRect().top - workspace.getBoundingClientRect().top
-    const oldHeight = anchor.offsetHeight
-    pages.style.setProperty('--page-width', `${nextWidth}px`)
-    if (width) {
-      const after = anchor.getBoundingClientRect().top - workspace.getBoundingClientRect().top
-      const desired = before < 0 && oldHeight ? before * anchor.offsetHeight / oldHeight : before
-      workspace.scrollTop += after - desired
+    if (nextWidth === width && (!pendingPaint || preview)) return
+    if (nextWidth !== width) {
+      const pointedPage = point && document.elementFromPoint(point.x, point.y)?.closest('.page')
+      const anchor = pointedPage instanceof HTMLElement && pages.contains(pointedPage) ? pointedPage : slots[current]
+      const before = anchor.getBoundingClientRect()
+      pages.style.setProperty('--page-width', `${nextWidth}px`)
+      if (width) {
+        const after = anchor.getBoundingClientRect()
+        if (point && before.width && before.height) {
+          workspace.scrollTop += after.top + (point.y - before.top) * after.height / before.height - point.y
+          workspace.scrollLeft += after.left + (point.x - before.left) * after.width / before.width - point.x
+        } else {
+          const top = workspace.getBoundingClientRect().top
+          const offset = before.top - top
+          const desired = offset < 0 && before.height ? offset * after.height / before.height : offset
+          workspace.scrollTop += after.top - top - desired
+        }
+      }
+      width = nextWidth
     }
-    width = nextWidth
-    for (const index of painted.keys()) clear(index)
     active?.controller.abort()
+    pendingPaint = preview
+    if (preview) return
+    for (const index of painted.keys()) clear(index)
     void renderNearby()
   }
 
   resize()
-  const sizeObserver = new ResizeObserver(resize)
+  const sizeObserver = new ResizeObserver(() => resize(pendingPaint))
   sizeObserver.observe(workspace)
   slots.forEach((slot) => observer.observe(slot))
   workspace.addEventListener('scroll', () => {
@@ -180,9 +194,9 @@ export function mountReader(
 
   return {
     goTo,
-    setZoom(value: number) {
+    setZoom(value: number, preview = false, point?: ZoomPoint) {
       zoom = value
-      resize()
+      resize(preview, point)
     },
     close() {
       listeners.abort()
