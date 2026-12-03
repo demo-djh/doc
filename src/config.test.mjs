@@ -40,15 +40,13 @@ test('配置处理下线、过期及 URL 水印优先级', () => {
   assert.equal(watermarkText(dynamic, { ...document, watermarkText: undefined }, null), '全局')
 })
 
-test('分享日期和途径按文档配置，旧配置仍可读取', () => {
+test('分享日期按文档配置，旧配置仍可读取', () => {
   const config = parseManifest({ docs: {
     original: doc,
-    review: { ...doc, shareDate: ' 2026-12-03 ', shareChannel: ' 网页链接 ' },
+    review: { ...doc, shareDate: ' 2026-12-03 ' },
   } })
   assert.equal(config.docs.get('original').shareDate, undefined)
-  assert.equal(config.docs.get('original').shareChannel, undefined)
   assert.equal(config.docs.get('review').shareDate, '2026-12-03')
-  assert.equal(config.docs.get('review').shareChannel, '网页链接')
 })
 
 test('默认截止时间为北京时间分享日期起七天，手动截止时间优先', () => {

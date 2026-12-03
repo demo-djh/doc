@@ -165,7 +165,8 @@ async function start() {
 
     title.textContent = doc.title
     document.title = `${doc.title} · 文档预览`
-    section.textContent = doc.type === 'pdf' ? 'PDF 预览' : '图片预览'
+    section.hidden = doc.type === 'pdf'
+    section.textContent = doc.type === 'image' ? '图片预览' : ''
     footerLabel.hidden = !doc.expireAt
     if (doc.expireAt) {
       const cutoff = deadlineFormat.format(new Date(doc.expireAt)).replaceAll('/', '-')
@@ -238,7 +239,7 @@ async function start() {
     stopWatermark = overlayWatermark(
       config.watermark,
       watermarkText(config.watermark, doc, new URLSearchParams(location.search).get('w')),
-      doc,
+      doc.shareDate,
       element('reader-footer'),
     )
   } catch (error) {

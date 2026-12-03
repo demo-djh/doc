@@ -1,4 +1,4 @@
-import type { Security, SharedDocument, Watermark } from './config'
+import type { Security, Watermark } from './config'
 
 export function protectPage(settings: Security) {
   const root = document.documentElement
@@ -49,7 +49,7 @@ function localTime(format: string) {
   return format.replace(/YYYY|MM|DD|HH|mm|ss/g, (part) => String(parts[part]).padStart(2, '0'))
 }
 
-export function overlayWatermark(settings: Watermark, text: string, shared: SharedDocument, footer: HTMLElement) {
+export function overlayWatermark(settings: Watermark, text: string, shareDate: string | undefined, footer: HTMLElement) {
   const canvas = document.createElement('canvas')
   const drawingContext = canvas.getContext('2d')
   if (!drawingContext) return () => {}
@@ -83,16 +83,16 @@ export function overlayWatermark(settings: Watermark, text: string, shared: Shar
     seal.setAttribute('aria-label', '文件分享标记')
     const title = document.createElement('strong')
     title.textContent = '受控文件'
-    seal.append(title)
-    for (const [label, value] of [['分享日期', shared.shareDate], ['途径', shared.shareChannel]] as const) {
-      const line = document.createElement('p')
-      const caption = document.createElement('span')
-      const detail = document.createElement('span')
-      caption.textContent = label
-      detail.textContent = value || '未设置'
-      line.append(caption, detail)
-      seal.append(line)
-    }
+    const line = document.createElement('p')
+    line.className = 'corner-watermark-date'
+    const caption = document.createElement('span')
+    const detail = document.createElement('span')
+    caption.textContent = '分享日期'
+    detail.textContent = shareDate || '未设置'
+    line.append(caption, detail)
+    const notice = document.createElement('p')
+    notice.textContent = '文件限制传播和复制'
+    seal.append(title, line, notice)
     node.append(seal)
     positionSeal()
     document.body.append(node)

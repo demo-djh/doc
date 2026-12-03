@@ -11,7 +11,7 @@ GitHub Pages 上的 PDF / 图片阅读器。文档地址使用 `https://demo-djh
 | 同一链接更换文件 | 在 `public/files/` 上传同名文件并提交。若更换文件名或扩展名，同时更新 `docs.<doc-id>.fileUrl` 和对应的 `type` |
 | 更换所有文档的默认水印 | 编辑 `globalWatermark.text` |
 | 更换一份文档的水印 | 编辑该文档的 `watermarkText`。删除该字段即可恢复全局默认 |
-| 修改右下角红色水印 | 编辑该文档的 `shareDate`（分享日期，`YYYY-MM-DD`）和 `shareChannel`（分享途径，文本） |
+| 修改右下角红色水印 | 编辑该文档的 `shareDate`（分享日期，`YYYY-MM-DD`）。角标还会显示「受控文件」和「文件限制传播和复制」 |
 | 新建分享链接 | 上传文件，在 `docs` 下新增一项，并使用该项的键作为 URL 末段 |
 | 下线或定时过期 | 设置 `enabled: false` 可立即下线。默认从 `shareDate` 当天北京时间零点起满七天后失效，底栏省略截止时间。手动填写带时区的 `expireAt` 可覆盖默认期限，底栏会显示该时间 |
 
@@ -24,7 +24,6 @@ GitHub Pages 上的 PDF / 图片阅读器。文档地址使用 `https://demo-djh
   "fileUrl": "./files/review-01.pdf",
   "watermarkText": "仅供审阅 · 张三",
   "shareDate": "2026-12-03",
-  "shareChannel": "网页链接",
   "enabled": true
 }
 ```

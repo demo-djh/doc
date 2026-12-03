@@ -23,7 +23,6 @@
       "type": "pdf",
       "fileUrl": "./files/demo.pdf",
       "shareDate": "2026-12-03",
-      "shareChannel": "网页链接",
       "enabled": true
     },
     "design-preview": {
@@ -32,7 +31,6 @@
       "fileUrl": "./files/design-preview.png",
       "watermarkText": "预览样稿 · 仅供审阅",
       "shareDate": "2026-12-03",
-      "shareChannel": "网页链接",
       "enabled": true
     }
   }
