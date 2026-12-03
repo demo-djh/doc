@@ -3,6 +3,7 @@ import { expiryTime, fileUrl, isLive, loadManifest, routeId, watermarkText } fro
 import { overlayWatermark, protectPage } from './protection'
 import { mountReader, openImage } from './reader'
 import { mountThumbnails } from './thumbnails'
+import { bindToolbarAutoHide } from './toolbar'
 import { bindDocumentZoom, type ZoomPoint } from './zoom'
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -35,6 +36,7 @@ const deadlineFormat = new Intl.DateTimeFormat('zh-CN', {
 let zoom = 1
 let reader: ReturnType<typeof mountReader> | undefined
 let thumbnails: ReturnType<typeof mountThumbnails> | undefined
+let syncToolbarScroll: (() => void) | undefined
 let stopProtection: (() => void) | undefined
 let stopWatermark: (() => void) | undefined
 let request: AbortController | undefined
@@ -79,6 +81,7 @@ function setZoom(value: number, preview = false, point?: ZoomPoint) {
   zoomOut.disabled = zoom === minimumZoom
   zoomIn.disabled = zoom === maximumZoom
   reader?.setZoom(zoom, preview, point)
+  syncToolbarScroll?.()
 }
 
 thumbnailToggle.addEventListener('click', () => toggleThumbnails(thumbnailPanel.hidden))
@@ -94,6 +97,7 @@ fit.addEventListener('click', () => setZoom(1))
 function closeDocument() {
   window.clearTimeout(expiryTimer)
   request?.abort()
+  syncToolbarScroll = undefined
   stopWatermark?.()
   stopWatermark = undefined
   thumbnails = undefined
@@ -221,6 +225,7 @@ async function start() {
     if (source.total > 1) {
       thumbnails = mountThumbnails(thumbnailPanel, source, (number) => {
         reader?.goTo(number)
+        syncToolbarScroll?.()
         if (mobileLayout.matches) {
           toggleThumbnails(false)
           thumbnailToggle.focus()
@@ -234,6 +239,7 @@ async function start() {
     controls.hidden = false
     status.hidden = true
     reader = mountReader(workspace, pages, source, selectPage, fail)
+    syncToolbarScroll = bindToolbarAutoHide(element('reader-toolbar'), workspace, controller.signal)
     setZoom(1)
     bindDocumentZoom(element('app'), () => zoom, setZoom, controller.signal)
     stopWatermark = overlayWatermark(
