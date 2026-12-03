@@ -90,9 +90,9 @@ export function overlayWatermark(
     const metadata = document.createElement('div')
     metadata.className = 'corner-mark-metadata'
     const idLine = document.createElement('div')
-    idLine.textContent = `doc id: ${docId}`
+    idLine.textContent = docId
     const ipLine = document.createElement('div')
-    ipLine.textContent = `IP: ${visitorIp}`
+    ipLine.textContent = visitorIp
     metadata.append(idLine, ipLine)
     const seal = document.createElement('div')
     seal.className = 'corner-watermark'
