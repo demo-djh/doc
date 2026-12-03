@@ -67,11 +67,19 @@ export function mountReader(
   let width = 0
   let zoom = 1
   let pendingPaint = false
+  let jumpScrollTop: number | undefined
   let rendering = false
   let active: { index: number; controller: AbortController } | undefined
   let frame = 0
 
   function updateCurrent() {
+    if (jumpScrollTop === workspace.scrollTop) return
+    jumpScrollTop = undefined
+    if (workspace.scrollTop > 0 && workspace.scrollHeight - workspace.clientHeight - workspace.scrollTop < 1) {
+      current = slots.length - 1
+      onPage(current + 1)
+      return
+    }
     const focus = workspace.getBoundingClientRect().top + Math.min(workspace.clientHeight / 4, 160)
     let low = 0
     let high = slots.length - 1
@@ -146,6 +154,7 @@ export function mountReader(
     const index = Math.min(Math.max(number - 1, 0), slots.length - 1)
     const offset = slots[index].getBoundingClientRect().top - workspace.getBoundingClientRect().top
     workspace.scrollTop += offset - 18
+    jumpScrollTop = workspace.scrollTop
     current = index
     onPage(current + 1)
   }

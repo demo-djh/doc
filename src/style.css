@@ -20,7 +20,6 @@ button:disabled { cursor: default; opacity: .35; }
 :focus-visible { outline: 2px solid #42745e; outline-offset: 2px; }
 .no-selection, .no-selection * { -webkit-user-select: none; user-select: none; }
 canvas { -webkit-user-drag: none; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .toolbar {
   display: flex;
@@ -33,7 +32,10 @@ canvas { -webkit-user-drag: none; }
   border-bottom: 1px solid var(--line);
 }
 
-.identity { min-width: 0; }
+.identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.identity-text { min-width: 0; }
+.sidebar-toggle { display: grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--accent); }
+.sidebar-toggle:hover, .sidebar-toggle[aria-expanded="true"] { background: #e5eee7; border-color: #a5bbad; }
 .eyebrow { display: block; color: var(--muted); font-size: .8125rem; }
 h1 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin: 1px 0 0; font-size: 1.125rem; line-height: 1.4; font-weight: 700; }
 
@@ -43,13 +45,16 @@ h1 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin: 1px
 .group button { border: 0; border-radius: 6px; min-height: 36px; background: transparent; }
 .group button:hover:not(:disabled) { background: #eaf0eb; }
 .icon-button { display: grid; place-items: center; width: 36px; font-size: 1.25rem; }
-.chevron { display: block; width: 7px; height: 7px; border-top: 1.5px solid; border-right: 1.5px solid; transform: rotate(45deg); }
-.chevron.left { transform: rotate(-135deg); }
-#page-number { width: 3ch; box-sizing: content-box; border: 0; border-radius: 4px; text-align: center; background: #eef2ed; font-variant-numeric: tabular-nums; }
-.page-total { padding: 0 3px 0 2px; color: var(--muted); font-size: .875rem; white-space: nowrap; }
 .fit-button { min-width: 6em; padding-inline: 6px; font-size: .875rem; font-weight: 600; }
 
-#workspace { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.reading-layout { position: relative; display: flex; flex: 1; min-height: 0; }
+#workspace { flex: 1; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
+.thumbnail-panel { flex: 0 0 clamp(124px, 15vw, 176px); overflow: auto; overscroll-behavior: contain; padding: 11px 10px; background: var(--paper); border-right: 1px solid var(--line); }
+.thumbnail-button { display: grid; width: 100%; gap: 4px; margin: 0 0 10px; padding: 7px; justify-items: center; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.thumbnail-button:hover { background: #edf2ed; }
+.thumbnail-button[aria-current="page"] { background: #deebe1; color: var(--accent); border-color: #779683; font-weight: 700; }
+.thumbnail-preview { display: block; position: relative; width: 100%; max-width: 130px; background: #fff; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 4px #263f2924; }
+.thumbnail-preview canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .pages {
   display: grid;
   justify-items: center;
@@ -65,6 +70,29 @@ h1 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin: 1px
 .page canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
 .footer { display: flex; justify-content: space-between; gap: 12px; padding: 8px clamp(14px, 4vw, 48px); background: var(--paper); border-top: 1px solid var(--line); font-size: .8125rem; color: var(--muted); }
 #footer-detail { white-space: nowrap; }
+.corner-watermark {
+  position: absolute;
+  right: max(clamp(12px, 3vw, 28px), env(safe-area-inset-right));
+  bottom: calc(var(--watermark-footer-height, 36px) + clamp(12px, 3vw, 24px));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 4px;
+  width: clamp(122px, 16vw, 136px);
+  aspect-ratio: 3 / 2;
+  padding: 6px;
+  border: 1px solid rgb(151 51 44 / .38);
+  border-radius: 6px;
+  background: rgb(255 236 232 / .22);
+  color: rgb(125 38 32 / .72);
+  text-align: center;
+  pointer-events: none;
+}
+.corner-watermark strong { font-size: clamp(.875rem, 2.8vw, 1.125rem); letter-spacing: .08em; }
+.corner-watermark p { display: grid; grid-template-columns: 4em minmax(0, 1fr); gap: 4px; margin: 0; text-align: left; font-size: clamp(.625rem, 2.5vw, .6875rem); }
+.corner-watermark p span:first-child { white-space: nowrap; }
+.corner-watermark p span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status { width: min(480px, calc(100% - 32px)); margin: clamp(26px, 8vh, 100px) auto; padding: clamp(23px, 5vw, 36px); border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
 .status h2 { margin: 0 0 8px; font-size: 1.25rem; }
 .status p { margin: 0; color: var(--muted); }
@@ -76,10 +104,13 @@ h1 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin: 1px
 .format { color: var(--accent); font-size: .8125rem; white-space: nowrap; }
 .debug-notice { position: fixed; z-index: 100; bottom: 2.6rem; right: 1rem; max-width: min(90%, 25rem); margin: 0; padding: 12px; background: #263b30; color: #fff; border-radius: 8px; }
 
+@media (max-width: 700px) {
+  .thumbnail-panel { position: absolute; z-index: 2; inset: 0 auto 0 0; width: clamp(108px, 34vw, 152px); box-shadow: 3px 0 12px #263f2926; }
+}
 @media (max-width: 560px) {
   .toolbar { flex-wrap: wrap; gap: 9px; min-height: auto; padding-block: 10px; }
   .identity { width: 100%; }
-  .controls { width: 100%; justify-content: space-between; }
+  .controls { width: 100%; justify-content: flex-end; }
   .group button { min-height: 40px; }
   .icon-button { width: 40px; }
 }
@@ -90,6 +121,7 @@ h1 { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin: 1px
 }
 
 @media print {
+  .thumbnail-panel, .sidebar-toggle { display: none !important; }
   html.no-print body > :not(#print-notice) { display: none !important; }
   html.no-print #print-notice { display: block !important; margin: 20mm; color: #000; }
   html:not(.no-print), html:not(.no-print) body { overflow: visible; }

@@ -1,4 +1,4 @@
-import type { Security, Watermark } from './config'
+import type { Security, SharedDocument, Watermark } from './config'
 
 export function protectPage(settings: Security) {
   const root = document.documentElement
@@ -49,7 +49,7 @@ function localTime(format: string) {
   return format.replace(/YYYY|MM|DD|HH|mm|ss/g, (part) => String(parts[part]).padStart(2, '0'))
 }
 
-export function overlayWatermark(settings: Watermark, text: string) {
+export function overlayWatermark(settings: Watermark, text: string, shared: SharedDocument, footer: HTMLElement) {
   const canvas = document.createElement('canvas')
   const drawingContext = canvas.getContext('2d')
   if (!drawingContext) return () => {}
@@ -63,25 +63,47 @@ export function overlayWatermark(settings: Watermark, text: string) {
   let backgroundSize = ''
   let lastStamp = ''
 
+  function positionSeal() {
+    node.style.setProperty('--watermark-footer-height', `${footer.offsetHeight}px`)
+    expectedStyle = node.style.cssText
+  }
+
   function mount() {
+    observer.disconnect()
     node.remove()
     node = document.createElement('div')
-    node.setAttribute('aria-hidden', 'true')
     node.setAttribute('data-watermark', '')
     node.style.cssText = 'position:fixed!important;inset:0!important;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;z-index:2147483647!important;background-repeat:repeat!important;'
     if (background) {
       node.style.setProperty('background-image', background, 'important')
       node.style.setProperty('background-size', backgroundSize, 'important')
     }
-    expectedStyle = node.style.cssText
+    const seal = document.createElement('aside')
+    seal.className = 'corner-watermark'
+    seal.setAttribute('aria-label', '文件分享标记')
+    const title = document.createElement('strong')
+    title.textContent = '受控文件'
+    seal.append(title)
+    for (const [label, value] of [['分享日期', shared.shareDate], ['途径', shared.shareChannel]] as const) {
+      const line = document.createElement('p')
+      const caption = document.createElement('span')
+      const detail = document.createElement('span')
+      caption.textContent = label
+      detail.textContent = value || '未设置'
+      line.append(caption, detail)
+      seal.append(line)
+    }
+    node.append(seal)
+    positionSeal()
     document.body.append(node)
-    observer.observe(node, { attributes: true })
+    observer.observe(node, { attributes: true, childList: true, subtree: true, characterData: true })
+    observer.observe(document.body, { childList: true })
   }
 
-  const observer = new MutationObserver(() => {
+  const observer = new MutationObserver((records) => {
     if (node.parentNode !== document.body || node.style.cssText !== expectedStyle ||
-        node.attributes.length !== 3 || !node.hasAttribute('data-watermark') ||
-        node.getAttribute('aria-hidden') !== 'true') mount()
+        node.attributes.length !== 2 || node.getAttribute('data-watermark') !== '' ||
+        records.some(({ target, type }) => target !== document.body && (target !== node || type !== 'attributes'))) mount()
   })
 
   function paint() {
@@ -115,10 +137,12 @@ export function overlayWatermark(settings: Watermark, text: string) {
 
   mount()
   paint()
-  observer.observe(document.body, { childList: true })
+  const footerObserver = new ResizeObserver(positionSeal)
+  footerObserver.observe(footer)
   const timer = window.setInterval(paint, Math.max(1000, Math.min(settings.refreshIntervalMs, 60_000)))
   return () => {
     window.clearInterval(timer)
+    footerObserver.disconnect()
     observer.disconnect()
     node.remove()
   }

@@ -26,6 +26,8 @@ export type SharedDocument = {
   type: 'pdf' | 'image'
   fileUrl: string
   watermarkText?: string
+  shareDate?: string
+  shareChannel?: string
   enabled?: boolean
   expireAt?: string
 }
@@ -71,6 +73,8 @@ export function parseManifest(value: unknown) {
       enabled: entry.enabled,
       expireAt: entry.expireAt,
       watermarkText: typeof entry.watermarkText === 'string' ? entry.watermarkText : undefined,
+      shareDate: typeof entry.shareDate === 'string' ? entry.shareDate.trim() : undefined,
+      shareChannel: typeof entry.shareChannel === 'string' ? entry.shareChannel.trim() : undefined,
     })
   }
   return {

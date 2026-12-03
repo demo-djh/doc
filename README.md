@@ -11,6 +11,7 @@ GitHub Pages 上的 PDF / 图片阅读器。文档地址使用 `https://demo-djh
 | 同一链接更换文件 | 在 `public/files/` 上传同名文件并提交。若更换文件名或扩展名，同时更新 `docs.<doc-id>.fileUrl` 和对应的 `type` |
 | 更换所有文档的默认水印 | 编辑 `globalWatermark.text` |
 | 更换一份文档的水印 | 编辑该文档的 `watermarkText`。删除该字段即可恢复全局默认 |
+| 修改右下角红色水印 | 编辑该文档的 `shareDate`（分享日期）和 `shareChannel`（分享途径）。这两个字段接受文本，留空时显示「未设置」 |
 | 新建分享链接 | 上传文件，在 `docs` 下新增一项，并使用该项的键作为 URL 末段 |
 | 下线或定时过期 | 设置 `enabled: false`，或添加带时区的 `expireAt`，例如 `2027-01-01T00:00:00+08:00` |
 
@@ -22,15 +23,21 @@ GitHub Pages 上的 PDF / 图片阅读器。文档地址使用 `https://demo-djh
   "type": "pdf",
   "fileUrl": "./files/review-01.pdf",
   "watermarkText": "仅供审阅 · 张三",
+  "shareDate": "2026-12-03",
+  "shareChannel": "网页链接",
   "enabled": true
 }
 ```
 
 文档标识可用字母、数字、短横线和下划线，首字符为字母或数字。保留现有标识即可保留分享链接。PDF 使用 `type: "pdf"`，PNG、JPG 和 WebP 使用 `type: "image"`。外部链接使用 HTTPS，源站需允许 `https://demo-djh.github.io` 跨域读取。
 
+## 阅读与跳页
+
+多页 PDF 的左侧缩略图栏在桌面默认展开，在手机默认收起。点标题旁的侧栏图标切换显示，点缩略图跳到对应页面。滚动阅读时，左栏高亮和底栏页码会随当前页更新。
+
 ## 配置选项
 
-- `globalWatermark` 控制默认文案、样式和本地时间。将 `refreshIntervalMs` 设为 `60000`，可搭配 `timeFormat: "YYYY-MM-DD HH:mm"` 每分钟刷新。
+- `globalWatermark` 控制平铺水印的默认文案、样式和本地时间。默认格式 `YYYY-MM-DD HH:mm`，显示年月日和时分，每分钟重绘一次。
 - 将 `allowUrlText` 设为 `true` 可通过 `?w=` 传入 UTF-8 文本的 Base64URL 编码。优先级为 URL → 单篇 → 全局。Base64URL 是可逆编码，接收人可以改写 URL。
 - `security` 控制右键与拖拽、复制与常用快捷键、打印和可选的开发者工具威慑。
 - 远程配置可在仓库 **Settings → Secrets and variables → Actions → Variables** 设置 `VITE_CONFIG_ENDPOINT`，再运行一次部署。接口返回与本地配置一致的 JSON，并允许站点跨域访问。之后编辑接口内容将在下次加载时生效。同源相对文件地址始终以站点 `/doc/` 为基准。

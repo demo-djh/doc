@@ -2,6 +2,7 @@ import './style.css'
 import { fileUrl, isLive, loadManifest, routeId, watermarkText } from './config'
 import { overlayWatermark, protectPage } from './protection'
 import { mountReader, openImage } from './reader'
+import { mountThumbnails } from './thumbnails'
 import { bindDocumentZoom, type ZoomPoint } from './zoom'
 
 function element<T extends HTMLElement = HTMLElement>(id: string) {
@@ -12,10 +13,9 @@ const status = element('status')
 const section = element('section')
 const title = element('title')
 const controls = element('controls')
-const navigation = element<HTMLFormElement>('navigation')
-const pageInput = element<HTMLInputElement>('page-number')
-const previous = element<HTMLButtonElement>('previous')
-const next = element<HTMLButtonElement>('next')
+const thumbnailToggle = element<HTMLButtonElement>('thumbnail-toggle')
+const thumbnailPanel = element('thumbnail-panel')
+const mobileLayout = matchMedia('(max-width: 700px)')
 const zoomOut = element<HTMLButtonElement>('zoom-out')
 const zoomIn = element<HTMLButtonElement>('zoom-in')
 const fit = element<HTMLButtonElement>('zoom-fit')
@@ -33,8 +33,7 @@ const deadlineFormat = new Intl.DateTimeFormat('zh-CN', {
 })
 let zoom = 1
 let reader: ReturnType<typeof mountReader> | undefined
-let currentPage = 1
-let total = 1
+let thumbnails: ReturnType<typeof mountThumbnails> | undefined
 let stopProtection: (() => void) | undefined
 let stopWatermark: (() => void) | undefined
 let request: AbortController | undefined
@@ -64,12 +63,10 @@ function showStatus(heading: string, message: string, action?: 'retry' | 'progre
   }
 }
 
-function selectPage(number: number) {
-  currentPage = number
-  if (document.activeElement !== pageInput) pageInput.value = String(number)
-  previous.disabled = number <= 1
-  next.disabled = number >= total
-  element('footer-detail').textContent = total > 1 ? `第 ${number} / ${total} 页` : ''
+function toggleThumbnails(open: boolean) {
+  thumbnailPanel.hidden = !open
+  thumbnailToggle.setAttribute('aria-expanded', String(open))
+  thumbnails?.setOpen(open)
 }
 
 function setZoom(value: number, preview = false, point?: ZoomPoint) {
@@ -83,16 +80,12 @@ function setZoom(value: number, preview = false, point?: ZoomPoint) {
   reader?.setZoom(zoom, preview, point)
 }
 
-navigation.addEventListener('submit', (event) => {
-  event.preventDefault()
-  const value = Number(pageInput.value)
-  if (Number.isSafeInteger(value) && value >= 1) reader?.goTo(value)
-  pageInput.value = String(currentPage)
-  pageInput.blur()
+thumbnailToggle.addEventListener('click', () => toggleThumbnails(thumbnailPanel.hidden))
+thumbnailPanel.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return
+  toggleThumbnails(false)
+  thumbnailToggle.focus()
 })
-pageInput.addEventListener('blur', () => { pageInput.value = String(currentPage) })
-previous.addEventListener('click', () => reader?.goTo(currentPage - 1))
-next.addEventListener('click', () => reader?.goTo(currentPage + 1))
 zoomOut.addEventListener('click', () => setZoom(zoomSteps.filter((step) => step < zoom).at(-1) ?? minimumZoom))
 zoomIn.addEventListener('click', () => setZoom(zoomSteps.find((step) => step > zoom) ?? maximumZoom))
 fit.addEventListener('click', () => setZoom(1))
@@ -102,6 +95,9 @@ function closeDocument() {
   request?.abort()
   stopWatermark?.()
   stopWatermark = undefined
+  thumbnails = undefined
+  thumbnailPanel.hidden = true
+  thumbnailToggle.hidden = true
   reader?.close()
   reader = undefined
   controls.hidden = true
@@ -209,12 +205,24 @@ async function start() {
       checkExpiry()
       return
     }
-    total = source.total
-    element('page-total').textContent = String(total)
-    pageInput.setAttribute('aria-label', `跳转页码，共 ${total} 页`)
+    const footerDetail = element('footer-detail')
+    const selectPage = (number: number) => {
+      footerDetail.textContent = source.total > 1 ? `第 ${number} / ${source.total} 页` : ''
+      thumbnails?.select(number)
+    }
+    if (source.total > 1) {
+      thumbnails = mountThumbnails(thumbnailPanel, source, (number) => {
+        reader?.goTo(number)
+        if (mobileLayout.matches) {
+          toggleThumbnails(false)
+          thumbnailToggle.focus()
+        }
+      }, controller.signal)
+      thumbnailToggle.hidden = false
+      toggleThumbnails(!mobileLayout.matches)
+    }
     workspace.scrollTop = workspace.scrollLeft = 0
     selectPage(1)
-    navigation.hidden = total === 1
     controls.hidden = false
     status.hidden = true
     reader = mountReader(workspace, pages, source, selectPage, fail)
@@ -223,6 +231,8 @@ async function start() {
     stopWatermark = overlayWatermark(
       config.watermark,
       watermarkText(config.watermark, doc, new URLSearchParams(location.search).get('w')),
+      doc,
+      element('reader-footer'),
     )
   } catch (error) {
     if (!controller.signal.aborted) fail(error)
