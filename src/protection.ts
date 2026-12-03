@@ -1,4 +1,5 @@
 import type { Security, Watermark } from './config'
+import { readVisitorIp } from './visitor-ip'
 
 export function protectPage(settings: Security) {
   const root = document.documentElement
@@ -49,7 +50,9 @@ function localTime(format: string) {
   return format.replace(/YYYY|MM|DD|HH|mm|ss/g, (part) => String(parts[part]).padStart(2, '0'))
 }
 
-export function overlayWatermark(settings: Watermark, text: string, shareDate: string | undefined, footer: HTMLElement) {
+export function overlayWatermark(
+  settings: Watermark, text: string, docId: string, shareDate: string | undefined, footer: HTMLElement,
+) {
   const canvas = document.createElement('canvas')
   const drawingContext = canvas.getContext('2d')
   if (!drawingContext) return () => {}
@@ -62,6 +65,9 @@ export function overlayWatermark(settings: Watermark, text: string, shareDate: s
   let background = ''
   let backgroundSize = ''
   let lastStamp = ''
+  const ipRequest = new AbortController()
+  const ipEndpoint = settings.ipEndpoint.trim()
+  let visitorIp = ipEndpoint ? '查询中…' : '未启用'
 
   function positionSeal() {
     node.style.setProperty('--watermark-footer-height', `${footer.offsetHeight}px`)
@@ -73,14 +79,23 @@ export function overlayWatermark(settings: Watermark, text: string, shareDate: s
     node.remove()
     node = document.createElement('div')
     node.setAttribute('data-watermark', '')
-    node.style.cssText = 'position:fixed!important;inset:0!important;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;z-index:2147483647!important;background-repeat:repeat!important;'
+    node.style.cssText = 'position:fixed!important;inset:0!important;display:block!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;z-index:2147483647!important;background-repeat:repeat!important;background-position:-60px 0!important;'
     if (background) {
       node.style.setProperty('background-image', background, 'important')
       node.style.setProperty('background-size', backgroundSize, 'important')
     }
-    const seal = document.createElement('aside')
+    const mark = document.createElement('aside')
+    mark.className = 'corner-mark'
+    mark.setAttribute('aria-label', '文件分享标记')
+    const metadata = document.createElement('div')
+    metadata.className = 'corner-mark-metadata'
+    const idLine = document.createElement('div')
+    idLine.textContent = `doc id: ${docId}`
+    const ipLine = document.createElement('div')
+    ipLine.textContent = `IP: ${visitorIp}`
+    metadata.append(idLine, ipLine)
+    const seal = document.createElement('div')
     seal.className = 'corner-watermark'
-    seal.setAttribute('aria-label', '文件分享标记')
     const title = document.createElement('strong')
     title.textContent = '受控文件'
     const line = document.createElement('p')
@@ -93,7 +108,8 @@ export function overlayWatermark(settings: Watermark, text: string, shareDate: s
     const notice = document.createElement('p')
     notice.textContent = '文件限制传播和复制'
     seal.append(title, line, notice)
-    node.append(seal)
+    mark.append(metadata, seal)
+    node.append(mark)
     positionSeal()
     document.body.append(node)
     observer.observe(node, { attributes: true, childList: true, subtree: true, characterData: true })
@@ -137,10 +153,18 @@ export function overlayWatermark(settings: Watermark, text: string, shareDate: s
 
   mount()
   paint()
+  if (ipEndpoint) {
+    void readVisitorIp(ipEndpoint, ipRequest.signal).then((ip) => {
+      if (ipRequest.signal.aborted) return
+      visitorIp = ip ?? '暂不可用'
+      mount()
+    })
+  }
   const footerObserver = new ResizeObserver(positionSeal)
   footerObserver.observe(footer)
   const timer = window.setInterval(paint, Math.max(1000, Math.min(settings.refreshIntervalMs, 60_000)))
   return () => {
+    ipRequest.abort()
     window.clearInterval(timer)
     footerObserver.disconnect()
     observer.disconnect()

@@ -9,6 +9,7 @@ const watermarkDefaults = {
   gapX: 240,
   gapY: 170,
   allowUrlText: false,
+  ipEndpoint: '',
 }
 
 const securityDefaults = {

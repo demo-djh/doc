@@ -9,7 +9,8 @@
     "rotate": -25,
     "gapX": 265,
     "gapY": 190,
-    "allowUrlText": false
+    "allowUrlText": false,
+    "ipEndpoint": ""
   },
   "security": {
     "disableContextMenu": true,

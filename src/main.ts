@@ -245,6 +245,7 @@ async function start() {
     stopWatermark = overlayWatermark(
       config.watermark,
       watermarkText(config.watermark, doc, new URLSearchParams(location.search).get('w')),
+      id,
       doc.shareDate,
       element('reader-footer'),
     )
