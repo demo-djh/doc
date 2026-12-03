@@ -5,10 +5,10 @@
     "timeFormat": "YYYY-MM-DD HH:mm:ss",
     "refreshIntervalMs": 1000,
     "fontSize": 16,
-    "color": "rgba(100, 108, 112, 0.18)",
+    "color": "rgba(100, 108, 112, 0.15)",
     "rotate": -25,
-    "gapX": 240,
-    "gapY": 170,
+    "gapX": 265,
+    "gapY": 190,
     "allowUrlText": false
   },
   "security": {
