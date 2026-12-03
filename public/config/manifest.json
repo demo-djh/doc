@@ -2,7 +2,7 @@
   "globalWatermark": {
     "text": "内部资料 · 请勿外传",
     "showTime": true,
-    "timeFormat": "HH:mm",
+    "timeFormat": "YYYY-MM-DD HH:mm",
     "refreshIntervalMs": 1000,
     "fontSize": 16,
     "color": "rgba(100, 108, 112, 0.15)",
