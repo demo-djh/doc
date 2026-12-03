@@ -13,22 +13,17 @@ function element<T extends HTMLElement = HTMLElement>(id: string) {
 const status = element('status')
 const section = element('section')
 const title = element('title')
-const controls = element('controls')
 const thumbnailToggle = element<HTMLButtonElement>('thumbnail-toggle')
 const thumbnailPanel = element('thumbnail-panel')
 const footerLabel = element('footer-label')
 const mobileLayout = matchMedia('(max-width: 700px)')
-const zoomOut = element<HTMLButtonElement>('zoom-out')
-const zoomIn = element<HTMLButtonElement>('zoom-in')
-const fit = element<HTMLButtonElement>('zoom-fit')
 const library = element('library')
 const workspace = element('workspace')
 const pages = element('pages')
 const base = new URL(import.meta.env.BASE_URL, location.origin)
 const id = routeId(location.pathname, base.pathname)
-const zoomSteps = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3]
-const minimumZoom = zoomSteps[0]
-const maximumZoom = zoomSteps[zoomSteps.length - 1]
+const minimumZoom = 0.5
+const maximumZoom = 3
 const deadlineFormat = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
@@ -75,11 +70,6 @@ function toggleThumbnails(open: boolean) {
 function setZoom(value: number, preview = false, point?: ZoomPoint) {
   if (!Number.isFinite(value)) return
   zoom = Math.min(maximumZoom, Math.max(minimumZoom, value))
-  fit.textContent = zoom === 1 ? '适应宽度' : `${Math.round(zoom * 100)}%`
-  fit.setAttribute('aria-label', zoom === 1 ? '适应宽度' : '恢复适应宽度')
-  fit.setAttribute('aria-pressed', String(zoom === 1))
-  zoomOut.disabled = zoom === minimumZoom
-  zoomIn.disabled = zoom === maximumZoom
   reader?.setZoom(zoom, preview, point)
   syncToolbarScroll?.()
 }
@@ -90,9 +80,6 @@ thumbnailPanel.addEventListener('keydown', (event) => {
   toggleThumbnails(false)
   thumbnailToggle.focus()
 })
-zoomOut.addEventListener('click', () => setZoom(zoomSteps.filter((step) => step < zoom).at(-1) ?? minimumZoom))
-zoomIn.addEventListener('click', () => setZoom(zoomSteps.find((step) => step > zoom) ?? maximumZoom))
-fit.addEventListener('click', () => setZoom(1))
 
 function closeDocument() {
   window.clearTimeout(expiryTimer)
@@ -105,7 +92,6 @@ function closeDocument() {
   thumbnailToggle.hidden = true
   reader?.close()
   reader = undefined
-  controls.hidden = true
   element('footer-detail').textContent = ''
 }
 
@@ -236,7 +222,6 @@ async function start() {
     }
     workspace.scrollTop = workspace.scrollLeft = 0
     selectPage(1)
-    controls.hidden = false
     status.hidden = true
     reader = mountReader(workspace, pages, source, selectPage, fail)
     syncToolbarScroll = bindToolbarAutoHide(element('reader-toolbar'), workspace, controller.signal)
